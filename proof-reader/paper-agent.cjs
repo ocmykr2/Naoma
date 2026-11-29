@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {unexpectedCheckpoint}=require('./plan-checkpoints.cjs');
 const {workerFailureCode,workerFailureMessage}=require('./worker-failure.cjs');
-const {createEvidenceIndex}=require('./prose-evidence.cjs');
+const {createEvidenceIndex,originalSourceText}=require('./prose-evidence.cjs');
 
 const MiB = 1024 * 1024;
 const skillDirectory = path.join(__dirname, 'skills', 'paper-techniques');
@@ -676,7 +676,10 @@ async function condenseReadingParts(analysis, units, dir, work, recovering) {
   }
 }
 
-async function runPaper(input, assets, runner, onRecovery) {
+async function runPaper(request, assets, runner, onRecovery) {
+  const paper=request.paper;
+  const input={...request,paper:{...paper,units:paper.units.map(unit=>({...unit,text:originalSourceText(unit)})),
+    ...(paper.sourceOpening?{sourceOpening:originalSourceText({text:paper.sourceOpening})}:{})}};
   const temp = path.resolve(os.tmpdir());
   const dir = await fs.mkdtemp(path.join(temp, 'proof-reader-worker-'));
   try {

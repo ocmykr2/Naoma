@@ -192,6 +192,22 @@ test('a section quotation is recovered from the assigned passage before another 
   }
 });
 
+test('a legacy reading guide cannot supply a paper step or appear as an original source anchor',async()=>{
+  const note='The auxiliary lantern lemma needs a parity assumption.';
+  const paper={...input,context:{...input.context,stage:{...input.context.stage,sourceAnchors:[{step:1,phrase:note}]}},
+    units:[{...input.units[0],text:'Original manuscript page 4\r\n\r\n'+quote+'\r\n\r\nReading guide for this step\r\n\r\n'+note}]};
+  const wrong={goal:structure.goal,modules:[{...open,sourceQuote:note}]};
+  await assert.rejects(checkLeanStructure(paper,wrong),{workerCode:'locator'});
+  const guide=await generateLeanReading(paper,{worker:async({directory,prompt,outputPath})=>{
+    const evidence=JSON.parse(await fs.readFile(path.join(directory,'source.json'),'utf8'));
+    assert.equal(evidence[0].text,quote);assert.ok(!prompt.includes(note));
+    const value=path.basename(outputPath)==='formulation.json'?{goal:structure.goal,modules:[{...open,kind:'statement'}]}:
+      {...explanations,modules:[explanations.modules[0]]};
+    await fs.writeFile(outputPath,JSON.stringify(value));
+  }});
+  assert.equal(guide.modules[0].sourceQuote,quote);
+});
+
 test('a checked but misrepresented claim and its dependent step are rebuilt from the original passage before publication',async()=>{
   for(const persistentMismatch of [false,true]){
     const conclusions=[], review=[];

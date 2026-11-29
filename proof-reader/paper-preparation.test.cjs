@@ -589,13 +589,18 @@ test('preparation discards unsupported source phrases and accepts nullable revie
   const cacheDir = await cacheFor(t);
   const analyzed = schedulingResult();
   const printed='Each task contributes \\(p_{j}\\) units of work.';
-  const units=schedulingSource.units.map((unit,i)=>i===1?{...unit,text:unit.text+' '+printed}:unit);
+  const guideOnly='This quotation was never printed.';
+  const units=schedulingSource.units.map((unit,i)=>i===1?{...unit,text:'Original manuscript page 2\n\n'+unit.text+' '+printed+
+    '\n\nReading guide for this step\n\n'+guideOnly}:unit);
   analyzed.parts[1].sourceAnchors = [...analyzed.parts[0].sourceAnchors];
-  analyzed.parts[2].sourceAnchors = [{step:2,phrase:'This quotation was never printed.'}];
+  analyzed.parts[2].sourceAnchors = [{step:2,phrase:guideOnly}];
   analyzed.localIntroductions[0].sourceAnchors = [{step:2,phrase:'This argument does not use dispatch marks.'}];
   analyzed.knowledge.definitionGroups[0].selfCheck = null;
   analyzed.parts[3].sourceAnchors=[{step:2,phrase:printed.replace('p_{j}','p_j')}];
-  const handle = createPaperAgentHandler({cacheDir,runner:async ({outputPath}) => fs.writeFile(outputPath,JSON.stringify(analyzed))});
+  const handle = createPaperAgentHandler({cacheDir,runner:async ({outputPath,directory,prompt}) => {
+    assert.ok(!prompt.includes(guideOnly));assert.ok(!(await fs.readFile(path.join(directory,'paper.json'),'utf8')).includes(guideOnly));
+    await fs.writeFile(outputPath,JSON.stringify(analyzed));
+  }});
   const ready = await finish(handle,{units});
   assert.equal(ready.status,'ready');
   assert(ready.parts.slice(0,3).every(p => !p.sourceAnchors));

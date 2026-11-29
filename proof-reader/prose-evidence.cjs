@@ -1,6 +1,13 @@
 'use strict';
 const {boundSignature}=require('./printed-math.cjs');
 
+function originalSourceText(unit) {
+  // Legacy curated units can append an existing reading guide to a manuscript page.
+  const text=unit.text || '';
+  return /^Original manuscript page \d+\r?\n\r?\n/u.test(text) ?
+    text.split(/\r?\n\r?\nReading guide for this step\r?\n\r?\n/u,1)[0].replace(/^Original manuscript page \d+\r?\n\r?\n/u,'') : text;
+}
+
 // Each delimited formula is one token. An excerpt cannot begin inside a
 // formula, cross a block boundary, or change the spelling of a prose word.
 const pieces=/\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]|[\p{L}\p{M}\p{N}]+(?:(?:['’\u00ad]|(?<=\p{Nd})[.,](?=\p{Nd}))[\p{L}\p{M}\p{N}]+)*|\s+|[^\s]/gu;
@@ -72,4 +79,4 @@ function evidenceSignature(text) {
   return JSON.stringify(Array.from(tokens(text.trim()),token=>token.key));
 }
 
-module.exports={createEvidenceIndex,locatePassageQuote,evidenceSignature};
+module.exports={createEvidenceIndex,locatePassageQuote,evidenceSignature,originalSourceText};

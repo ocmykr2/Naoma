@@ -7,7 +7,7 @@ const {renderToString} = require('./katex.min.js');
 const {displayedText,formulas,printedExpression,boundSignature}=require('./printed-math.cjs');
 const {quantityReferences}=require('./quantity-lists.cjs');
 const {formulaKey,hasCompleteFormula,matchingAnchors,sourceExcerpts}=require('./proposal-page-evidence.cjs');
-const {createEvidenceIndex,locatePassageQuote,evidenceSignature}=require('./prose-evidence.cjs');
+const {createEvidenceIndex,locatePassageQuote,evidenceSignature,originalSourceText:definitionSourceText}=require('./prose-evidence.cjs');
 const {auditOriginalPages,retainsDeniedClaim}=require('./original-draft-audit.cjs');
 const {runPlanWorker} = require('./paper-agent.cjs');
 const {workerFailureCode,workerFailureMessage}=require('./worker-failure.cjs');
@@ -302,12 +302,6 @@ function quoteMatchesSubject(name,text,quote) {
   const sourceTerms=conceptWords(quote),cardTerms=conceptWords(text);
   return !sourceTerms.size || !cardTerms.size || /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(quote) ||
     [...cardTerms].some(t=>sourceTerms.has(t)) || [...mathNames(quote).keys()].some(s=>mathNames(name+' '+text).has(s));
-}
-function definitionSourceText(unit) {
-  // Curated imports append the reader's existing explanation after the page.
-  // Only the original page may establish a definition or mathematical claim.
-  return /^Original manuscript page \d+\r?\n\r?\n/u.test(unit.text) ?
-    unit.text.split(/\r?\n\r?\nReading guide for this step\r?\n\r?\n/u,1)[0].replace(/^Original manuscript page \d+\r?\n\r?\n/u,'') : unit.text;
 }
 const sourceDefinitionError=(name,code,message)=>Object.assign(new Error('Incomplete personalized reading plan: '+message),{definitionSource:name,diagnosticCode:code});
 function definitionFingerprint(d) {
