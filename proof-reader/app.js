@@ -25,6 +25,42 @@
   const saveSession = (key, value) => {
     try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage is optional. */ }
   };
+  const wideContents = window.matchMedia?.("(min-width: 60rem)");
+  let contentsSignature = "";
+  function revealContentsSelection() {
+    const nav = el("contentsList");
+    if (nav.hidden || el("sectionContents").hidden) return;
+    const current = nav.querySelector('[aria-current="page"]');
+    if (!current) return;
+    const range = current.closest("details");
+    if (range) range.open = true;
+    const bounds = nav.getBoundingClientRect(), linkBounds = current.getBoundingClientRect();
+    if (linkBounds.bottom > bounds.bottom) nav.scrollTop += linkBounds.bottom - bounds.bottom;
+    else if (linkBounds.top < bounds.top) nav.scrollTop -= bounds.top - linkBounds.top;
+  }
+  function setContentsOpen(open) {
+    el("contentsList").hidden = !open;
+    el("contentsToggle").setAttribute("aria-expanded",String(open));
+    if (open) revealContentsSelection();
+  }
+  function contentsPreference() {
+    return wideContents?.matches ? "proofreader.contents.wide" : "proofreader.contents.compact";
+  }
+  function restoreContents() {
+    setContentsOpen(readSession(contentsPreference(),!!wideContents?.matches));
+  }
+  restoreContents();
+  wideContents?.addEventListener("change",restoreContents);
+  el("contentsToggle").addEventListener("click",() => {
+    const open = el("contentsList").hidden;
+    setContentsOpen(open);
+    saveSession(contentsPreference(),open);
+  });
+  el("sectionContents").addEventListener("keydown",event => {
+    if (event.key !== "Escape" || el("contentsList").hidden) return;
+    el("contentsToggle").click();
+    el("contentsToggle").focus();
+  });
 
   const catalog = new Map([["intervals", window.PROOF_DEMO]]);
   async function digest(bytes) {
@@ -298,6 +334,7 @@
     return "The reader couldn’t verify the source for "+labels.join(" and ")+". Retry to check "+(cards.length===1?"this definition":"these definitions")+" again.";
   }
   function showPaperState(state) {
+    el("sectionContents").hidden = true;
     const planPending=state==="tailoring" || state==="tailor-failed";
     const overviewFailure=state==="failed" && currentSession().research.unexpected;
     showDiagnostics(planPending || overviewFailure?paperKey():null,planPending?currentSession().study:overviewFailure?currentSession().research:null,
@@ -572,6 +609,75 @@
     el("profileButton").textContent = "Reading knowledge";
   }
 
+  function renderContents(study) {
+    const nav = el("contentsList");
+    const parts = study.parts.map(displayPart);
+    const active = Math.min(study.activeIndex,parts.length - 1);
+    const selected = view === "part" ? (followActive || !parts.some(p => p.id === partId) ? parts[active]?.id : partId) : "";
+    el("sectionContents").hidden = false;
+    const signature = JSON.stringify([paperChoice(),parts.map(p => [p.id,p.title]),study.activeIndex,selected,view === "overview"]);
+    if (signature === contentsSignature) return;
+    contentsSignature = signature;
+    const base = new URL(location.href);
+    for (const field of ["part","step","topic"]) base.searchParams.delete(field);
+    base.searchParams.set("paper",paperChoice());
+    base.hash = "";
+    function entry(id,current,open) {
+      const link = make("a","contents-entry");
+      const url = new URL(base);
+      if (id) url.searchParams.set("part",id);
+      link.href = url.href;
+      if (current) link.setAttribute("aria-current","page");
+      link.addEventListener("click",event => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (!wideContents?.matches) setContentsOpen(false);
+        open();
+        if (nav.contains(document.activeElement)) el(id ? "stageTitle" : "paperTitle").focus({preventScroll:true});
+      });
+      return link;
+    }
+    const overview = entry("",view === "overview",() => showExploration());
+    overview.textContent = "Overview";
+    const sectionLists = make("div","contents-sections");
+    const groupSize = parts.length > 8 ? Math.ceil(parts.length / 5) : parts.length;
+    const selectedIndex = selected ? parts.findIndex(part => part.id === selected) : active;
+    let list;
+    for (const [i,part] of parts.entries()) {
+      if (i % groupSize === 0) {
+        list = make("ol","contents-items");
+        list.start = i + 1;
+        if (groupSize === parts.length) sectionLists.append(list);
+        else {
+          const end = Math.min(i + groupSize,parts.length);
+          const group = make("details","contents-range");
+          group.setAttribute("name","contents-range");
+          group.open = selectedIndex >= i && selectedIndex < end;
+          const heading = make("summary");
+          heading.append(make("span","contents-range-numbers",String(i + 1) + (end === i + 1 ? "" : "–" + end)),
+            document.createTextNode(" " + part.title));
+          group.append(heading,list);
+          sectionLists.append(group);
+        }
+      }
+      const link = entry(part.id,part.id === selected,() => openStage(part.id,{track:i === study.activeIndex}));
+      const number = make("span","contents-number",i < study.activeIndex ? "✓" : String(i + 1));
+      number.setAttribute("aria-hidden","true");
+      link.append(number,make("span","contents-name",part.title));
+      if (i < study.activeIndex) link.append(make("span","visually-hidden"," (completed)"));
+      if (i === study.activeIndex) {
+        link.classList.add("contents-resume");
+        link.append(make("span","visually-hidden"," (reading progress)"));
+      }
+      const item = make("li");
+      item.append(link);
+      list.append(item);
+    }
+    nav.replaceChildren(overview,sectionLists);
+    window.READER_MATH?.render(nav);
+    revealContentsSelection();
+  }
+
   let pendingReference = "";
   let referenceDialog = false;
   function openReferenceAtHash() {
@@ -718,6 +824,7 @@
     el("returnTopic").textContent = partId ? "Back to part discussion" : "Back to discussion";
     el("readCurrentPart").hidden = false;
     const study = currentSession().study;
+    renderContents(study);
     el("readCurrentPart").textContent = study.activeIndex >= study.parts.length ? "Review your discussions" :
       (study.activeIndex > 0 ? "Continue reading" : "Read the first part") + " · " + displayPart(study.parts[study.activeIndex]).title;
     window.READER_MATH?.render(el("readCurrentPart"));

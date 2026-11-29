@@ -43,6 +43,12 @@
     </div>
   </header>
   <main class="workspace">
+    <div id="sectionContents" class="section-contents" hidden>
+      <button type="button" id="contentsToggle" class="contents-toggle" aria-controls="contentsList" aria-expanded="false">
+        <span class="contents-caret" aria-hidden="true"></span> Contents
+      </button>
+      <nav id="contentsList" aria-label="Table of contents" hidden></nav>
+    </div>
     <section class="reading" aria-label="Proof reader">
       <section id="paperStatePanel" class="paper-state" aria-labelledby="paperStateTitle">
         <div id="paperStateActivity" class="preparation-progress" role="progressbar" aria-labelledby="paperStateTitle"></div>

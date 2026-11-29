@@ -140,6 +140,97 @@ button:disabled, button:disabled:hover { opacity: .45; }
   padding-inline: clamp(1.25rem, 6vw, 3.8rem);
 }
 
+.section-contents {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  z-index: 6;
+  min-width: 0;
+  background: var(--paper);
+}
+.contents-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.75rem;
+  padding: .3rem .55rem;
+  border: 0;
+  border-radius: .35rem;
+  background: transparent;
+  color: var(--ink-muted);
+  font: 650 .9rem/1.4 var(--sans);
+}
+.contents-toggle:hover { background: var(--wash); color: var(--ink); }
+.contents-caret {
+  width: .46rem;
+  height: .46rem;
+  border: solid currentColor;
+  border-width: 0 .12rem .12rem 0;
+  transform: rotate(-45deg);
+}
+.contents-toggle[aria-expanded="true"] .contents-caret { transform: rotate(45deg); }
+#contentsList {
+  max-height: min(63vh, 30rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: .3rem .35rem;
+}
+.contents-sections { margin: .3rem 0 0; padding: .3rem 0 0; border-top: 1px solid var(--faint-line); }
+.contents-items { list-style: none; margin: 0; padding: 0; }
+.contents-range + .contents-range { border-top: 1px solid var(--faint-line); }
+.contents-range summary { padding: .6rem .35rem; color: var(--ink-muted); font: 600 .85rem/1.45 var(--sans); overflow-wrap: anywhere; cursor: pointer; }
+.contents-range summary:hover { color: var(--accent-dark); background: var(--wash); }
+.contents-range-numbers { margin-right: .13rem; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.contents-range .contents-items { padding-left: .35rem; }
+.contents-entry {
+  display: flex;
+  gap: .6rem;
+  align-items: baseline;
+  min-height: 2.3rem;
+  padding: .5rem .55rem;
+  border-radius: .35rem;
+  color: var(--ink-muted);
+  font: 500 .88rem/1.45 var(--sans);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.contents-entry:hover { background: var(--wash); color: var(--ink); }
+.contents-entry[aria-current="page"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 650; box-shadow: inset 3px 0 var(--accent); }
+.contents-number { min-width: 1.45em; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.contents-resume .contents-number { color: var(--accent); font-weight: 750; }
+.contents-name { min-width: 0; }
+@media (min-width: 60rem) {
+  .workspace:has(> .section-contents:not([hidden])) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: clamp(1rem, 2.5vw, 2.6rem);
+    padding-inline: clamp(1.5rem, 3vw, 3rem);
+    max-width: 72rem;
+  }
+  .workspace:has(> .section-contents:not([hidden]) #contentsList:not([hidden])) {
+    grid-template-columns: clamp(13rem, 20vw, 17rem) minmax(0, 1fr);
+    max-width: 84rem;
+  }
+  .section-contents { top: 1rem; margin-top: clamp(1.25rem, 3vh, 2.45rem); }
+  #contentsList { max-height: calc(100vh - 6rem); padding-right: .7rem; border-right: 1px solid var(--line); }
+}
+@media (max-width: 59.999rem) {
+  .section-contents { height: 2.75rem; }
+  #contentsList {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: min(22rem, 100%);
+    padding: .4rem;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: .5rem;
+    box-shadow: 0 .5rem 1.5rem rgb(35 48 39 / 12%);
+  }
+  .workspace:has(> .section-contents:not([hidden])) .explore-bar { top: 2.75rem; }
+}
+
 .paper-state { display: none; }
 .preflight-panel { display: none; }
 body[data-paper-state="preflight"] .reading > :not(.preflight-panel) { display: none !important; }
@@ -372,6 +463,10 @@ body[data-paper-state="preflight"] .preflight-panel { display: block; }
   .stage-layout .stage-main, .stage-layout .stage-discussion { grid-column: 1; }
   .stage-layout #stagePrerequisites { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
   .stage-prerequisite-links { display: grid; gap: .32rem; }
+}
+@media (min-width: 60rem) and (max-width: 74rem) {
+  .workspace:has(#contentsList:not([hidden])) .stage-layout { display: block; }
+  .workspace:has(#contentsList:not([hidden])) #stagePrerequisites:not(:empty) { margin-block: 1rem; }
 }
 body:is([data-paper-state="empty"], [data-paper-state="opening"], [data-paper-state="preparing"], [data-paper-state="failed"], [data-paper-state="source-only"]) .reading > :not(.paper-state) {
   display: none !important;

@@ -305,7 +305,8 @@ function markedGraphResult() {
   ];
   result.localIntroductions = [
     {id: 'vertex-charge', kind: 'definition', title: 'Vertex charge', meaning: 'Vertex degree plus the number of incident marked edge ends.', originPartId: 'assign-charge'},
-    {id: 'extra-charge-lemma', kind: 'lemma', title: 'Extra-charge lemma', meaning: 'With the stated charge assignment, the total excess over degree equals twice the marked edge count.', originPartId: 'extra-charge'},
+    {id: 'extra-charge-lemma', kind: 'lemma', title: 'Extra-charge lemma', meaning: 'With the stated charge assignment, the total excess over degree equals twice the marked edge count.', originPartId: 'extra-charge',
+      sourceAnchors:[{step:2,phrase:'counts each marked edge twice'}]},
   ];
   return result;
 }
@@ -321,6 +322,97 @@ test('logical parts may share and span units, with local introductions scoped to
   assert.deepEqual(prepared.knowledge, analyzed.knowledge);
   const reloaded = createPaperAgentHandler({cacheDir, runner: () => assert.fail('Already prepared')});
   assert.deepEqual(await request(reloaded, 'GET', route + '/' + prepared.key), prepared);
+});
+
+test('a new long outline consolidates all source passages and remaps the original dependency graph', async t => {
+  const cacheDir = await cacheFor(t), draft = markedGraphResult();
+  const units = [...markedGraph.units];
+  for (const [id, title, summary] of [
+    ['split-edges','Partition the marked edges','Assign each marked edge one of two colors.'],
+    ['count-red','Count the red ends','Each red edge contributes two marked ends.'],
+    ['count-blue','Count the blue ends','Each blue edge contributes two marked ends.'],
+    ['combine-colors','Combine the color counts','Adding the counts by color recovers the original marked incidence count.'],
+  ]) {
+    units.push({title, text:summary});
+    draft.parts.push({id,title,summary,sourceSteps:[units.length],techniqueIds:[],definitionGroupIds:[],localPrerequisiteIds:['extra-charge-lemma']});
+  }
+  const groups = [
+    {throughPartId:'extra-charge',title:'Count the extra charge at its endpoints',summary:'Define vertex charge and count the two ends contributed by each marked edge.'},
+    ...draft.parts.slice(2,5).map(p=>({throughPartId:p.id,title:p.title,summary:p.summary})),
+    {throughPartId:'combine-colors',title:'Recover the total from both colors',summary:'Add the red and blue contributions to recover total marked charge.'},
+  ];
+  let calls = 0;
+  const handle = createPaperAgentHandler({cacheDir,runner:async job=>{
+    calls++;
+    if (calls === 1) return fs.writeFile(job.outputPath,JSON.stringify(draft));
+    assert.equal(job.webSearch,false);
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(job.directory,'ordered-parts.json'),'utf8')).map(p=>p.id),draft.parts.map(p=>p.id));
+    if (calls === 2) return fs.writeFile(job.outputPath,JSON.stringify({groups:groups.slice(0,-1)}));
+    assert.equal(calls,3);
+    assert.match(job.prompt,/final original part ID/);
+    return fs.writeFile(job.outputPath,JSON.stringify({groups}));
+  }});
+  const ready = await finish(handle,{units});
+  assert.equal(ready.status,'ready');
+  assert.deepEqual(ready.parts.map(p=>p.title),groups.map(g=>g.title));
+  assert.deepEqual(ready.parts.map(p=>p.sourceSteps),[[1,2],[2],[3],[4],[5,6]]);
+  assert.deepEqual(ready.parts[0].techniqueIds,['double-counting']);
+  assert.deepEqual(ready.parts[0].definitionGroupIds,['degree']);
+  assert.deepEqual(ready.parts[0].localPrerequisiteIds,[]);
+  assert.deepEqual(ready.parts[1].localPrerequisiteIds,['vertex-charge','extra-charge-lemma']);
+  assert.deepEqual(ready.parts.at(-1).localPrerequisiteIds,['extra-charge-lemma']);
+  assert.deepEqual(ready.localIntroductions,draft.localIntroductions.map(item=>({...item,originPartId:'assign-charge'})));
+  assert.deepEqual(await request(handle,'GET',route+'/'+ready.key),ready);
+  const oldKey = 'e'.repeat(64);
+  await fs.writeFile(path.join(cacheDir,oldKey+'.json'),JSON.stringify({key:oldKey,unitCount:units.length,partAnchorVersion:1,result:{...draft,preparationVersion:2}}));
+  const archive = await request(handle,'GET',route+'/'+oldKey);
+  assert.deepEqual(archive.parts,draft.parts);
+  assert.deepEqual(archive.localIntroductions,draft.localIntroductions);
+  assert.equal(calls,3);
+});
+
+test('a fresh text analysis exposes only local lemma cards with located source text', async t => {
+  const cacheDir = await cacheFor(t), draft = markedGraphResult();
+  draft.localIntroductions.push({id:'helper',kind:'lemma',title:'A parity helper',meaning:'A helper introduced by an exposition.',
+    originPartId:'extra-charge',sourceAnchors:[{step:2,phrase:'The missing parity lemma.'}]});
+  draft.parts[2].localPrerequisiteIds.push('helper');
+  const handle = createPaperAgentHandler({cacheDir,runner:async job=>fs.writeFile(job.outputPath,JSON.stringify(draft))});
+  const ready = await finish(handle,markedGraph);
+  assert.equal(ready.status,'ready');
+  assert.deepEqual(ready.localIntroductions,markedGraphResult().localIntroductions);
+  assert.deepEqual(ready.parts,markedGraphResult().parts);
+});
+
+test('unusable optional section boundaries fall back to the original proof without losing its sources', async t => {
+  const draft = markedGraphResult(), units = [...markedGraph.units];
+  for (const color of ['red','blue','green','white','black']) {
+    const title = 'Count the '+color+' edge ends', summary = 'Each '+color+' edge contributes two ends to its color class.';
+    units.push({title,text:summary});
+    draft.parts.push({id:'count-'+color,title,summary,sourceSteps:[units.length],definitionGroupIds:[],techniqueIds:[],localPrerequisiteIds:['extra-charge-lemma']});
+  }
+  for (const mode of ['malformed','empty','network']) {
+    const cacheDir = await cacheFor(t);
+    let calls = 0;
+    const handle = createPaperAgentHandler({cacheDir,runner:async job=>{
+      if (++calls === 1) return fs.writeFile(job.outputPath,JSON.stringify(draft));
+      if (mode === 'malformed') return fs.writeFile(job.outputPath,calls === 2 ? '{' : '{"groups":[]}');
+      if (mode === 'network') throw Object.assign(new Error('disconnected'),{workerCode:'network'});
+    }});
+    const result = await finish(handle,{units});
+    assert.equal(calls,3);
+    if (mode === 'network') {
+      assert.equal(result.status,'error');
+      assert.equal(result.failureCode,'network');
+      continue;
+    }
+    assert.equal(result.status,'ready');
+    assert.equal(result.parts.length,6);
+    assert.deepEqual([...new Set(result.parts.flatMap(p=>p.sourceSteps))],[1,2,3,4,5,6,7]);
+    assert.equal(result.parts.map(p=>p.summary).join(' '),draft.parts.map(p=>p.summary).join(' '));
+    assert.ok(result.parts.every(p=>draft.parts.some(original=>original.title===p.title)));
+    assert.deepEqual(result.localIntroductions.map(item=>item.id),draft.localIntroductions.map(item=>item.id));
+    assert.deepEqual(result.parts.at(-1).localPrerequisiteIds,['extra-charge-lemma']);
+  }
 });
 
 test('a rejected analysis is repaired against its original source and links before publishing', async t => {
@@ -546,7 +638,7 @@ test('mixed headings, duplicate background terms and unusable self-checks fail f
   }
 });
 
-test('the first and second passes share a 128-part limit while a part can cite all 256 source units', async t => {
+test('a short outline can cite all 256 source units and the research graph retains its input limit', async t => {
   const cacheDir = await cacheFor(t);
   const units = Array.from({length:256}, (_, i) => ({title:'Page ' + (i + 1),text:'A source unit in an extended argument.'}));
   const result = complete('An Extended Counting Argument');

@@ -1,22 +1,22 @@
 ---
 name: lean-proof-structure
-description: Reconstruct a section of a mathematical paper as a dependency-ordered proof, formulate tractable local statements for Lean 4, and explain the argument in English from the checked statements and remaining paper obligations.
+description: Check a local inference within an existing, source-anchored paper outline and explain the authors’ argument in English.
 ---
 
-# Explain a paper through its proof obligations
+# Check an inference in the paper’s argument
 
-Work from the original section, its exact claim, and the facts established earlier. Trace the section backward from what it needs to show. A useful module establishes something the reader can use next: existence of a witness, an invariant at a particular time, an obstruction, or the arithmetic that closes a contradiction. Keep a short argument short. For a definition section, explain how the definitions fit together and which properties still require proof.
+The reader’s outline has already been determined from the paper. Its steps, order, named results and dependencies belong to the authors’ argument. Keep them fixed when choosing a local calculation to check.
 
-## Formulate before explaining
+## Choose a local inference
 
-Give each module a precise claim and a locator in the original paper. Name its premises in mathematical English, including the quantifier scope and any imported lemma. Record links to earlier modules whose output this step uses. These links describe the reading order. Enter an earlier result as an explicit Lean hypothesis whenever the local check uses it.
+Read the supporting passage. Match variables, domains, quantifiers and premises to the actual mathematical objects. An earlier result used here can supply a hypothesis. A numerical test of a general claim or a conversion that only the checker needs stays outside the reading.
 
-Choose a local proposition whose variables and hypotheses correspond to actual quantities and conditions. State this correspondence in the module's scope. A discrete example can illuminate a continuous theorem, but it covers only that instance. Keep units, strict inequalities, the meaning of subtraction, and nonzero denominators explicit where relevant. A packing contradiction, for example, may separate a combinatorial capacity bound from the final integer comparison. A check of that comparison takes the bound as a premise; the construction of the bound remains a separate obligation.
+For example, if the authors obtain a contradiction by comparing a set’s cardinality with its capacity, the last inequality may admit a local check. The reader still sees their single comparison. Auxiliary facts about integer subtraction, type conversions and tactic prerequisites stay private.
 
-Use the reader's bounded formulation language for the supported fragment. Supply a typed expression and one allowed proof strategy. When the available language cannot represent the mathematical substance, leave the module as a source-grounded paper argument. Avoid a proposition that merely repeats the conclusion as a hypothesis, wraps the argument in an uninterpreted proposition, or substitutes a numerical instance without explaining its scope.
+Use the bounded formulation language when it represents that inference faithfully. Include its existing step id, the mathematical scope of the calculation, a typed proposition and one allowed strategy. Omit a check that requires a stronger assumption, assumes its conclusion, or changes the paper’s claim.
 
 ## Explain the checked result
 
-Read the actual compiler result before writing the account. Compare its exact variables, assumptions and conclusion to the paper again. An accepted derivation establishes only the displayed proposition under its listed hypotheses. A failed tactic leaves an obligation open; failure alone gives no counterexample. If the model of the paper is incorrect, identify the mismatch and explain the argument from the source.
+Independently inspect each original passage before writing the account. A checked calculation can support an existing inference only when its premises and conclusion match the paper. An unavailable check, failed tactic or unsuitable formal model leaves the paper’s argument intact.
 
-In each module, explain why the preceding step supplies the premise and how the present inference advances the goal. Introduce a symbol as the object it names first becomes necessary. Spell out the decisive substitution, case distinction or inequality, using familiar background to shorten only the steps the reader already knows. Keep the tool, its code and its diagnostics internal. Express any limitation in the reader's mathematical terms, such as “This calculation assumes the two counts apply to the same jobs.” Write a short overview connecting the modules into the paper's argument.
+Explain the original inference in the reader’s notation. Introduce symbols when the objects they name first matter. Identify precisely where any cited lemma enters and use its designation in the paper. Report unsupported claims or dependencies in the outline for correction. Keep private calculations, helper lemmas, side conditions introduced by the formalization and checker diagnostics out of the account. Examples and simpler variants requested by the reader belong in the separate discussion.

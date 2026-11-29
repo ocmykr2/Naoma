@@ -16,10 +16,10 @@ The first window offers an interval-scheduling example. Choose **Import paper** 
 ## Read a paper
 
 1. **Choose your starting point.** After the first preparation, mark familiar proof techniques and definition groups. You can leave everything unmarked. Optionally supply a reference paper or paste a passage whose notation you like.
-2. **Open the overview.** Naoma prepares a reading plan using those choices. Familiarity shortens background explanations. The paper’s own assumptions, notation and new arguments still need to be introduced.
+2. **Open the overview.** Naoma groups a new paper around five or six main moves in its argument. A short proof can use fewer. Open a section from the table of contents on the left, or collapse the list for more reading space. Familiarity shortens background explanations. The paper’s own assumptions, notation and new arguments still need to be introduced.
 3. **Explore a step.** Ask a question in your own words or use a suggested action. For example, in an exchange proof, ask “What is the smallest instance where the exchange changes the chosen schedule?” Follow a prerequisite link to revisit a definition or an earlier discussion.
 
-Preparation progress is saved locally. If a preparation stops, open **Diagnostics** to see the job ID, stage and error code. These are useful when [reporting an issue](https://github.com/ocmykr2/Naoma/issues).
+Older plans with long outlines use expandable groups in the table of contents. Their section links still open the original discussions. Reading and preparation progress is saved locally. If a preparation stops, open **Diagnostics** to see the job ID, stage and error code. These are useful when [reporting an issue](https://github.com/ocmykr2/Naoma/issues).
 
 ## Run from source
 
@@ -36,7 +36,7 @@ On **macOS**, the source includes a browser-mode launch path. The Windows deskto
 ## How Naoma prepares a proof
 
 - **Proof Craft** guides the model’s editorial review of each reading section. On first use, Naoma automatically downloads a pinned version of the four guidance files from the upstream repository and verifies their checksums. Later preparations reuse the local copy. [Proof Craft](https://github.com/fitelson/proof-craft)
-- **Lean 4** runs automatically when a step has a supported formalization. The Windows x64 download includes the Lean 4.36.0 runtime. A Windows x64 checkout started from source can install the pinned runtime on first use. Browser mode on macOS or Linux can use a locally installed Lean 4. The reader shows the mathematical argument in English. This check applies to the individual steps that Naoma formalizes. [Lean 4](https://github.com/leanprover/lean4)
+- **Lean 4** can check a local inference when you explore a section step by step. Naoma takes the outline and its mathematical results from the paper. Any extra calculations needed by the verifier stay internal. A successful check applies only to that inference under its stated assumptions. The Windows x64 download includes the Lean 4.36.0 runtime. A Windows x64 source checkout can install the pinned runtime on first use. Browser mode on macOS or Linux can use a locally installed Lean 4. [Lean 4](https://github.com/leanprover/lean4)
 
 ## Development
 

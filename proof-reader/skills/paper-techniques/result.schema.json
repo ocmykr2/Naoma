@@ -30,6 +30,7 @@
     "displayTitle": {"type": "string"},
     "parts": {
       "type": "array",
+      "description": "One to six sections following the paper's main argument. Aim for five or six for a full paper and fewer for a short proof. Group supporting lemmas, definitions and cases with the mathematical move they establish.",
       "items": {
         "type": "object",
         "additionalProperties": false,

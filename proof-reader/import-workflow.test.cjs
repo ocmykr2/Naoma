@@ -206,8 +206,9 @@ function libraryFixture(records = new Map()) {
   return {...window.PAPER_LIBRARY,indexedDB};
 }
 
-function createApp({local = storage(),library = libraryFixture(),search = '',post = [],poll = [],plans = [],diagnostics = [],structures = [],answers = [],removals = [],extractedPages = pages,modelSettings = {provider:'claude'},versionResponse} = {}) {
+function createApp({local = storage(),library = libraryFixture(),search = '',post = [],poll = [],plans = [],diagnostics = [],structures = [],answers = [],removals = [],extractedPages = pages,modelSettings = {provider:'claude'},versionResponse,wideContents = false} = {}) {
   const document = documentFixture(), window = new EventTarget();
+  window.matchMedia = () => Object.assign(new EventTarget(),{matches:wideContents});
   const location = new URL('http://fixture.invalid/'+search);
   const calls = [], titles = [];
   const el = id => document.getElementById(id);
@@ -286,6 +287,76 @@ async function until(check,message) {
 const importedChoice = 'doc-'+hash;
 const fullPosts = app => app.calls.filter(c => c.url === '/api/techniques' && c.method === 'POST');
 const quickCalls = app => app.calls.filter(c => c.url.startsWith('/api/paper-question'));
+
+test('the section contents opens previews, archived discussions and the overview without advancing the plan',async()=>{
+  const app=createApp({post:[ready],plans:[personalized],wideContents:true});
+  const {el,fire}=app;
+  const links=()=>el('contentsList').querySelectorAll('a');
+  const current=()=>links().find(a=>a.getAttribute('aria-current')==='page');
+  await openPdf(app);
+  await checkPublished(app);
+  assert.equal(el('sectionContents').hidden,true);
+  fire('continuePreflight','click');
+  await until(()=>!app.body.dataset.paperState,'the contents did not become available');
+  assert.equal(el('sectionContents').hidden,false);
+  assert.equal(el('contentsList').hidden,false);
+  assert.equal(links().length,3);
+  assert.equal(current().textContent,'Overview');
+  assert.match(links()[2].href,/part=sum/);
+  links()[2].click();
+  assert.equal(el('stageTitle').textContent,personalized.parts[1].title);
+  assert.match(el('stagePosition').textContent,/Preview/);
+  assert.equal(current(),links()[2]);
+  assert.equal(app.window.READER_SESSION.session(hash).study.activeIndex,0);
+  fire('contentsToggle','click');
+  assert.equal(el('contentsToggle').getAttribute('aria-expanded'),'false');
+  fire('contentsToggle','click');
+  links()[1].click();
+  fire('stageContinue','click');
+  fire('stageCheckSkip','click');
+  await until(()=>el('stageTitle').textContent===personalized.parts[1].title,'section completion did not advance the outline');
+  assert.equal(current(),links()[2]);
+  assert.match(links()[1].textContent,/completed/);
+  links()[1].click();
+  assert.match(el('stagePosition').textContent,/Reading history/);
+  links()[0].click();
+  assert.equal(el('overviewPanel').hidden,false);
+  assert.equal(current(),links()[0]);
+  assert.equal(app.window.READER_SESSION.session(hash).study.activeIndex,1);
+
+  const compact=createApp({local:app.local,library:app.library,search:'?paper='+importedChoice});
+  await until(()=>!compact.body.dataset.paperState,'the compact reader did not restore the plan');
+  assert.equal(compact.el('contentsList').hidden,true);
+  compact.fire('contentsToggle','click');
+  compact.el('contentsList').querySelectorAll('a')[2].click();
+  assert.equal(compact.el('stageTitle').textContent,personalized.parts[1].title);
+  assert.equal(compact.el('contentsList').hidden,true);
+});
+
+test('a reopened long plan keeps its original section links and expands the range containing a deep link',async()=>{
+  const archivedParts=Array.from({length:25},(_,i)=>({...planParts[0],id:'case-'+(i+1),title:'Count paths to vertex '+(i+1)}));
+  const archivedAnalysis={...ready,parts:archivedParts,localIntroductions:[]};
+  const archivedPlan={...personalized,parts:archivedParts.map(p=>({...personalized.parts[0],id:p.id,title:p.title}))};
+  const app=createApp({post:[archivedAnalysis],plans:[archivedPlan]});
+  await openPdf(app);
+  await checkPublished(app);
+  app.fire('continuePreflight','click');
+  await until(()=>!app.body.dataset.paperState,'the legacy plan did not open');
+  const reopened=createApp({local:app.local,library:app.library,search:'?paper='+importedChoice+'&part=case-22',wideContents:true});
+  await until(()=>reopened.el('stageTitle').textContent===archivedParts[21].title,'the saved section did not reopen');
+  const nav=reopened.el('contentsList');
+  const groups=nav.querySelectorAll('details');
+  assert.equal(groups.length,5);
+  assert.deepEqual(groups.map(g=>!!g.open),[false,false,false,false,true]);
+  assert.match(groups[4].querySelector('summary').textContent,/21–25 Count paths to vertex 21/);
+  assert.deepEqual(nav.querySelectorAll('a').slice(1).map(a=>new URL(a.href).searchParams.get('part')),archivedParts.map(p=>p.id));
+  groups[1].querySelector('summary').click();
+  groups[1].querySelector('a').click();
+  assert.equal(reopened.el('stageTitle').textContent,archivedParts[5].title);
+  assert.deepEqual(nav.querySelectorAll('details').map(g=>!!g.open),[false,true,false,false,false]);
+  assert.equal(reopened.window.READER_SESSION.session(hash).study.activeIndex,0);
+  assert.equal(reopened.calls.filter(c=>c.url==='/api/reading-plan' && c.method==='POST').length,0);
+});
 
 test('import with the default Claude Opus provider and remember an explicit Codex selection',async()=>{
   const modelSettings={provider:'claude'}, app=createApp({modelSettings,post:[ready],plans:[personalized]});
